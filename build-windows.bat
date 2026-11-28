@@ -10,19 +10,20 @@ if not exist "%VSWHERE%" (
     exit /b 1
 )
 
-for /f "usebackq tokens=* delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS_ROOT=%%i"
-for /f "usebackq tokens=1 delims=." %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion`) do set "VS_MAJOR=%%i"
+for /f "tokens=* delims=" %%i in ('"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VS_ROOT=%%i"
+for /f "tokens=1 delims=." %%i in ('"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion') do set "VS_MAJOR=%%i"
 
 if not defined VS_ROOT (
-    echo Could not find a Visual Studio installation with the x64 C++ toolchain.
+    echo Could not find a Visual Studio 2019 or newer installation with the x64 C++ toolchain.
     exit /b 1
 )
 
 if "%VS_MAJOR%"=="16" set "GENERATOR=Visual Studio 16 2019"
 if "%VS_MAJOR%"=="17" set "GENERATOR=Visual Studio 17 2022"
+if "%VS_MAJOR%"=="18" set "GENERATOR=Visual Studio 18 2026"
 if not defined GENERATOR (
     echo Unsupported Visual Studio version: %VS_MAJOR%.
-    echo This script supports Visual Studio 2019 and 2022.
+    echo This script supports Visual Studio 2019, 2022, and 2026.
     exit /b 1
 )
 
@@ -41,6 +42,15 @@ if errorlevel 1 (
 )
 
 set "BUILD_DIR=%REPO_DIR%\build-windows-msvc-release"
+
+if exist "%BUILD_DIR%" (
+    echo Removing previous build directory: %BUILD_DIR%
+    rmdir /s /q "%BUILD_DIR%"
+    if exist "%BUILD_DIR%" (
+        echo Failed to remove the previous build directory.
+        exit /b 1
+    )
+)
 
 echo Repository: %REPO_DIR%
 echo Build directory: %BUILD_DIR%

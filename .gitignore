@@ -45,6 +45,8 @@
 /.build/
 /build*
 !/build-windows.bat
+!/build-windows-cuda.bat
+!/build-windows-vulkan.bat
 /release
 /debug
 /libllama.so
