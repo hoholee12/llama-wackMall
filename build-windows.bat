@@ -1,0 +1,62 @@
+@echo off
+setlocal
+
+set "REPO_DIR=%~dp0"
+if "%REPO_DIR:~-1%"=="\" set "REPO_DIR=%REPO_DIR:~0,-1%"
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+
+if not exist "%VSWHERE%" (
+    echo Could not find vswhere.exe. Install Visual Studio with the C++ desktop workload.
+    exit /b 1
+)
+
+for /f "usebackq tokens=* delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS_ROOT=%%i"
+for /f "usebackq tokens=1 delims=." %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion`) do set "VS_MAJOR=%%i"
+
+if not defined VS_ROOT (
+    echo Could not find a Visual Studio installation with the x64 C++ toolchain.
+    exit /b 1
+)
+
+if "%VS_MAJOR%"=="16" set "GENERATOR=Visual Studio 16 2019"
+if "%VS_MAJOR%"=="17" set "GENERATOR=Visual Studio 17 2022"
+if not defined GENERATOR (
+    echo Unsupported Visual Studio version: %VS_MAJOR%.
+    echo This script supports Visual Studio 2019 and 2022.
+    exit /b 1
+)
+
+set "CMAKE=%VS_ROOT%\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+if not exist "%CMAKE%" set "CMAKE="
+if not defined CMAKE for /f "delims=" %%i in ('where cmake 2^>nul') do if not defined CMAKE set "CMAKE=%%i"
+if not defined CMAKE (
+    echo Could not find CMake. Install it with Visual Studio or add cmake.exe to PATH.
+    exit /b 1
+)
+
+call "%VS_ROOT%\Common7\Tools\VsDevCmd.bat" -arch=amd64 -host_arch=amd64
+if errorlevel 1 (
+    echo Failed to initialize the Visual Studio x64 developer environment.
+    exit /b 1
+)
+
+set "BUILD_DIR=%REPO_DIR%\build-windows-msvc-release"
+
+echo Repository: %REPO_DIR%
+echo Build directory: %BUILD_DIR%
+echo CMake: %CMAKE%
+echo Generator: %GENERATOR%
+
+"%CMAKE%" -S "%REPO_DIR%" -B "%BUILD_DIR%" -G "%GENERATOR%" -A x64 ^
+    -DCMAKE_BUILD_TYPE=Release ^
+    -DLLAMA_BUILD_TESTS=OFF ^
+    -DLLAMA_BUILD_EXAMPLES=ON ^
+    -DLLAMA_BUILD_TOOLS=ON ^
+    -DLLAMA_BUILD_SERVER=ON ^
+    -DLLAMA_BUILD_UI=OFF ^
+    -DLLAMA_USE_PREBUILT_UI=OFF ^
+    -DGGML_NATIVE=OFF
+if errorlevel 1 exit /b 1
+
+"%CMAKE%" --build "%BUILD_DIR%" --config Release --parallel
+exit /b %errorlevel%

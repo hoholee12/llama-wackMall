@@ -44,6 +44,7 @@
 /tags
 /.build/
 /build*
+!/build-windows.bat
 /release
 /debug
 /libllama.so
